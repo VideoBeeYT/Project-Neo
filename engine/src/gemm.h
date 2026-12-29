@@ -52,6 +52,8 @@ void gemm_set_dbg(int v);
 // k_gemmC (gemmc.cuh) for: 1 the dense lane-sliced types (NEO_GN_C), 2 Q8L (NEO_GN_CQ), 4 the experts (NEO_GN_CE); -1: the
 // environment's. Same results, bit for bit, with any of them.
 void gemm_set_c(int mask);
+// NEO_KMMA=1: raw Q4_K/Q5_K/Q6_K expert halves use the 128x128 Volta HMMA kernel (gemmk_kmma_v100.cuh); tiles of 128.
+bool gemm_kmma_tile128(const DW& W);
 bool gemm_c_expert(const DW& W);
 bool gemm_takes_halves();  // expert tiles of 64 tokens of W run in k_gemmC
 

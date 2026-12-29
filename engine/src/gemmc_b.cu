@@ -7,6 +7,12 @@
 #include "gemmn.cuh"
 #include "gemml.cuh"
 #include "gemmc.cuh"
+#ifdef NEO_V100_PROFILE
+#include "gemmm.cuh"
+#include "q8h.cuh"
+#include "q8h2.cuh"
+#include "q8h3.cuh"
+#endif
 
 #include <algorithm>
 
@@ -22,6 +28,36 @@ void launchC(const DW& W, const __half* xh, const float* xsinv, const float* xs1
     const dim3 grid(sw ? (unsigned)max_tiles : rt, sw ? rt : (unsigned)max_tiles, (unsigned)ks);
 #define GC_ARGS W.d, W.row_bytes, W.expert_bytes(), (int)W.K, (int)W.M, xh, xsinv, xs16, xrow, Y, ldy, yrow, tiles, ntiles, \
                 mode, part, pstride, sw
+#ifdef NEO_V100_PROFILE
+    if constexpr (T == T_Q8L) {
+        static const int q8h2_on = env_int("NEO_Q8H2", 0);  // 1: 512-thread 16-warp q8h2, 2: 64x128 2-CTA q8h3; 0: off
+        static const int q8h_on = env_int("NEO_Q8H", 0);
+        if (q8h2_on && gemm_mma_available() && !xrow && !yrow && ks == 1 && W.M > 0 &&
+            W.K >= 256 && (W.K & 255) == 0 && max_tiles > 0) {
+            if (q8h2_on == 2) {
+                if ((W.M & 63) == 0 && q8h3::launch(W, xh, xsinv, Y, ldy, tiles, ntiles, max_tiles, mode, st)) return;
+            } else if ((W.M & 127) == 0 && q8h2::launch(W, xh, xsinv, Y, ldy, tiles, ntiles, max_tiles, mode, st)) return;
+        }
+        if (q8h_on && gemm_mma_available() && !xrow && !yrow && ks == 1 && W.M > 0 && (W.M & 127) == 0 &&
+            W.K >= 256 && (W.K & 255) == 0 && max_tiles > 0 &&
+            q8h::launch(W, xh, xsinv, Y, ldy, tiles, ntiles, max_tiles, mode, st))
+            return;
+        if (gemm_mma_available() && env_int("NEO_MMA", 1)) {
+            constexpr int MB = gc_dense<T>() ? 128 : 256, TB = gc_dense<T>() ? 128 : 64;
+            constexpr int SMEM = 2 * (MB + TB) * 80;
+            static int attr_dev = -1;
+            int cur_dev = -1;
+            cudaGetDevice(&cur_dev);
+            if (attr_dev != cur_dev) {
+                cudaFuncSetAttribute(k_gemmM<T>, cudaFuncAttributeMaxDynamicSharedMemorySize, SMEM);
+                attr_dev = cur_dev;
+            }
+            const int dbg = env_int("NEO_MMA_DBG", 0);
+            k_gemmM<T><<<grid, 256, SMEM, st>>>(GC_ARGS, dbg);
+            return;
+        }
+    }
+#endif
     if constexpr (T == T_I3L8 || T == T_3XXL || T == T_2SL)
         if (W.K >= 2048 && ks == 1 && W.M % BM == 0) {  // ge_load reads groups of 4 rows: only whole row tiles
             k_gemmC<T, 4><<<grid, 256, 0, st>>>(GC_ARGS);

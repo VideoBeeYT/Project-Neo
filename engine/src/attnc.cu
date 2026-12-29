@@ -17,10 +17,13 @@
 
 #include <cuda_fp16.h>
 
+#include "attn_tc.cuh"
+#include "attn_tc2.cuh"
+
 namespace neo {
 namespace {
 
-constexpr int HD = 256, SC = 256, RB = HD / 32 * 34;  // bytes of a cache row: 8 blocks of an fp16 scale and 32 int8
+constexpr int HD = 256, SC = 256;  // RB (bytes of a cache row) is 272 for int8, 144 for group-32 INT4
 
 __device__ __forceinline__ float sel(bool c, float a, float b) { return c ? a : b; }
 
@@ -32,6 +35,7 @@ __global__ void __launch_bounds__(64, 4) k_qsa_attend_c(const float* __restrict_
     __shared__ __align__(16) float buf[8][HD];  // a tile of 8 K or V rows; block b of 32 values rotated by 4 b values
     __shared__ __align__(16) float S[SC][8];    // scores, then probabilities, [key][head]
     const int nl = ncell[t];  // -1: no list, every cell up to the token's
+    const int RB = kv.int4 ? 144 : HD / 32 * 34;
     const int* cl = cells + (size_t)t * lmax;
     const int pos0 = *dpos;
     const int limit = nl >= 0 ? nl : pos0 + t + 1;
@@ -91,6 +95,11 @@ __global__ void __launch_bounds__(64, 4) k_qsa_attend_c(const float* __restrict_
             return b + off + kvh * RB;
         };
         auto load = [&](const uint8_t* r, Raw& w) {
+            if (kv.int4) {
+                w.a = __ldg((const uint4*)(r + ds * 16));
+                w.d = __ldg((const uint16_t*)(r + 128 + 2 * ds));
+                return;
+            }
             const uint4* s = (const uint4*)r + (q0 >> 4);
             w.a = __ldg(s);
             w.b = __ldg(s + 1);
@@ -99,6 +108,21 @@ __global__ void __launch_bounds__(64, 4) k_qsa_attend_c(const float* __restrict_
         };
         // the 32 values times their scale, exact as before: (32768 + u) d - (32768 + 128) d with u = q + 128
         auto store = [&](const Raw& w) {
+            if (kv.int4) {
+                const float d = __half2float(__ushort_as_half((unsigned short)w.d));
+                const uint32_t words[4] = {w.a.x, w.a.y, w.a.z, w.a.w};
+                char* bp = (char*)buf[row];
+#pragma unroll
+                for (int i = 0; i < 8; ++i) {
+                    const uint32_t word = words[i >> 1] >> ((i & 1) * 16);
+                    const float4 v = make_float4((float)((int)((word >> 0) & 15u) - 8) * d,
+                                                 (float)((int)((word >> 4) & 15u) - 8) * d,
+                                                 (float)((int)((word >> 8) & 15u) - 8) * d,
+                                                 (float)((int)((word >> 12) & 15u) - 8) * d);
+                    *(float4*)(bp + rot[i]) = v;
+                }
+                return;
+            }
             const uint32_t x[12] = {w.a.x, w.a.y, w.a.z, w.a.w, w.b.x, w.b.y, w.b.z, w.b.w, w.c.x, w.c.y, w.c.z, w.c.w};
             uint32_t y[10], z[9];
 #pragma unroll
@@ -254,6 +278,75 @@ void qsa_attend_c(const float* q, const KVView& kv, float* part, const int* dpos
     else if (kv.ring > 0) k_qsa_attend_c<true><<<g, 64, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1);
     else if (n_kv == 1) k_qsa_attend_c<false, 1><<<g, 64, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1);
     else k_qsa_attend_c<false><<<g, 64, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1);
+    CK(cudaGetLastError());
+}
+
+
+// Volta (sm_70) HMMA prompt attention (attn_tc.cuh): cells + int8 KV, T > 16, G = 8, HD = 256. Falls back to
+// qsa_attend_c on pre-Volta devices (the header's kernel body is empty for sm_60).
+void qsa_attend_tc(const float* q, const KVView& kv, float* part, const int* dpos, int T, int n_head, int n_kv, int nch, float scale,
+                   const int* cells, const int* ncell, int lmax, int t1, int t2, cudaStream_t st) {
+    static const int major = [] {
+        int dev = 0, maj = 0;
+        cudaGetDevice(&dev);
+        cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev);
+        return maj;
+    }();
+    if (major < 7) {
+        qsa_attend_c(q, kv, part, dpos, T, n_head, n_kv, nch, scale, cells, ncell, lmax, t1, t2, st);
+        return;
+    }
+    const bool S = kv.ring > 0;
+    static const bool qlo = env_int("NEO_ATTN_TC_QLO", 1) != 0;
+    const dim3 g(n_kv, nch, (t2 - t1 + TC_NW - 1) / TC_NW);
+    if (S && n_kv == 1) {
+        if (qlo) k_qsa_attend_tc<true, 1, true><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc<true, 1, false><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    } else if (S) {
+        if (qlo) k_qsa_attend_tc<true, 2, true><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc<true, 2, false><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    } else if (n_kv == 1) {
+        if (qlo) k_qsa_attend_tc<false, 1, true><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc<false, 1, false><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    } else {
+        if (qlo) k_qsa_attend_tc<false, 2, true><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc<false, 2, false><<<g, TC_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    }
+    CK(cudaGetLastError());
+}
+
+
+// Volta (sm_70) HMMA prompt attention with coalesced shared staging (attn_tc2.cuh): cells + int8 KV,
+// T > 16, G = 8, HD = 256. Same contract and numerics as qsa_attend_tc. Falls back to qsa_attend_c
+// on pre-Volta devices (the header's kernel body is empty for sm_60).
+void qsa_attend_tc2(const float* q, const KVView& kv, float* part, const int* dpos, int T, int n_head, int n_kv, int nch, float scale,
+                    const int* cells, const int* ncell, int lmax, int t1, int t2, cudaStream_t st) {
+    static const int major = [] {
+        int dev = 0, maj = 0;
+        cudaGetDevice(&dev);
+        cudaDeviceGetAttribute(&maj, cudaDevAttrComputeCapabilityMajor, dev);
+        return maj;
+    }();
+    if (major < 7) {
+        qsa_attend_c(q, kv, part, dpos, T, n_head, n_kv, nch, scale, cells, ncell, lmax, t1, t2, st);
+        return;
+    }
+    const bool S = kv.ring > 0;
+    static const bool qlo = env_int("NEO_ATTN_TC2_QLO", env_int("NEO_ATTN_TC_QLO", 1)) != 0;
+    const dim3 g(n_kv, nch, (t2 - t1 + TC2_NW - 1) / TC2_NW);
+    if (S && n_kv == 1) {
+        if (qlo) k_qsa_attend_tc2<true, 1, true><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc2<true, 1, false><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    } else if (S) {
+        if (qlo) k_qsa_attend_tc2<true, 2, true><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc2<true, 2, false><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    } else if (n_kv == 1) {
+        if (qlo) k_qsa_attend_tc2<false, 1, true><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc2<false, 1, false><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    } else {
+        if (qlo) k_qsa_attend_tc2<false, 2, true><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+        else k_qsa_attend_tc2<false, 2, false><<<g, TC2_NW * 32, 0, st>>>(q, kv, part, dpos, T, n_head, scale, cells, ncell, lmax, t1, t2);
+    }
     CK(cudaGetLastError());
 }
 

@@ -148,6 +148,10 @@ void hc_tail_init();      // its scratch (allocated once)
 size_t hc_tail_vram();    // bytes hc_tail_init takes
 void hc_up_mix(const DW& up, const float* part, int P, int nr, bool has_inject, const float* xn, float* mixed, float* inject,
                int T, int n_embd, cudaStream_t st);
+// fused hc prompt mixer (hcupmix8.cuh; env NEO_HC_UPMIX8=1): li -> lo16 -> HMMA Q8L up-projection -> mixed in one launch
+// pair; replaces hc_lo + mm(upw, lo, gate) + hc_mix_prep when lean. Returns false (nothing launched) if not applicable/off.
+bool hc_up_mix8(const uint8_t* Wup, size_t rb, const float* li, int ld, int n_lo, bool has_inject, const float* res,
+                const float* scales, const float* nw, float* mixed, float* inject, int T, int n_embd, cudaStream_t st);
 }
 namespace neo {
 // GDN core for small windows in one launch: beta/alpha from W_ba (BF16), gates, delta rule, gated RMS norm;

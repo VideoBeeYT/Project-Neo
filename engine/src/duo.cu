@@ -419,9 +419,10 @@ void duo_sum(DuoLink& L, int rank, float* y, int T, cudaStream_t st) {
     CK(cudaGetLastError());
 }
 
-DuoPeer::DuoPeer(std::function<std::unique_ptr<Model>()> make) {
+DuoPeer::DuoPeer(std::function<std::unique_ptr<Model>()> make, bool wait_ready) {
     state_ = 1;
     th_ = std::thread([this, make] { loop(make); });
+    if (!wait_ready) return;
     try {
         wait();
     } catch (...) {

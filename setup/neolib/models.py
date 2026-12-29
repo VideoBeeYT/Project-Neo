@@ -62,7 +62,8 @@ class Variant:
 
     SHORT = {"ista": ("Qwen4 35B", "IQ3_XXS", "The original. Fits on one card."), "swift": ("Swift Qwen4 35B", "IQ3_XXS", "A fine-tune that thinks for fewer tokens. Fits on one card."),
              "iq2s": ("Qwen4 35B", "IQ2_S", "The smallest, a little less accurate. Room for the longest contexts."),
-             "q4": ("Qwen4 35B", "Q4_K_XL", "The most accurate. Made for two cards; on one it is less than half as fast.")}
+             "q4": ("Qwen4 35B", "Q4_K_XL", "The most accurate. Made for two cards; on one it is less than half as fast."),
+             "swift4": ("Swift Qwen4 35B", "Q4_K_XL", "Swift fine-tune in Q4_K_XL with its own 11.5 GB table; V100 profile target, two cards.")}
     short, quant, about = (property(lambda self, i=i: self.SHORT[self.key][i]) for i in range(3))  # for the page
 
     def with_table(self, name):
@@ -105,6 +106,13 @@ VARIANTS = {v.key: v for v in (
             "unsloth/Qwen4-35B-A3B-GGUF", "3260a77d6f04ad2a5b227b1915b6a1d148140fad",
             "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf", "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
             24719106144, "df7f699db92f4950ec820c89925eb40d912ea6a4c3f0388610b37ffe8a9421e6", folder="UD-Q4_K_XL/",
+            own=(11520258240, "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"), pair=True),
+    Variant("swift4", "Swift Qwen4-35B-A3B, Q4_K_XL (UkisAI, V100 profile)",
+            "Swift Q4_K_XL weights with its own 11.5 GB IQ4_NL table: the dual-V100 profile target",
+            "the Swift Q4 model",
+            "ukisai/Swift-Qwen4-35B-A3B-GGUF", "13978aa0c053a7fc10fd10b8e68daf6bb4627f10",
+            "Swift-Qwen4-35B-A3B-Q4_K_XL-00001-of-00002.gguf", "Swift-Qwen4-35B-A3B-Q4_K_XL-00002-of-00002.gguf",
+            24719106016, "c0b1a1570b8bb9bc44d91f6b7782e509ca9dedd73da0858c1530a78b507df712", folder="Q4_K_XL/",
             own=(11520258240, "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"), pair=True),
 )}
 DEFAULT = "ista"

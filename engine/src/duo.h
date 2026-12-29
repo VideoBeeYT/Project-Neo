@@ -261,7 +261,7 @@ class Model;
 // the second card's model and the thread that runs it
 class DuoPeer {
 public:
-    explicit DuoPeer(std::function<std::unique_ptr<Model>()> make);
+    explicit DuoPeer(std::function<std::unique_ptr<Model>()> make, bool wait_ready = true);
     ~DuoPeer();
     void start(std::function<void(Model&)> f);
     void wait();  // rethrows what the call threw

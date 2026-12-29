@@ -13,6 +13,7 @@
 #include "hctail.cuh"
 #include "hctail2.cuh"
 #include "gemmh.cuh"
+#include "hcupmix8.cuh"
 #include "attnc.h"
 
 #include <functional>
@@ -1107,6 +1108,23 @@ __global__ void k_gdn_out_norm(const float* __restrict__ o, const float* __restr
 // ---------------------------------------------------------------- QSA attention
 
 constexpr int HD = 256;
+// V100 profile group-32 symmetric INT4 K/V row: 8 groups of 16 packed nibble bytes + 8 fp16 scales = 144 B.
+// Nibbles encode q+8 for q in [-7, 7]; scales are stored after the 128 packed bytes (16-byte aligned for uint4 loads).
+constexpr int KV4_ROW = 144, KV4_SCALES = 128;
+__device__ __forceinline__ void kv4_dequant16(const uint8_t* __restrict__ row, int seg, float* v, int* vi) {
+    const int g = seg >> 1;
+    const uint2 w = *(const uint2*)(row + g * 16 + (seg & 1) * 8);
+    const float d = __half2float(((const __half*)(row + KV4_SCALES))[g]);
+    const uint32_t ws[2] = {w.x, w.y};
+#pragma unroll
+    for (int i = 0; i < 8; ++i) {
+        const uint32_t byte = (ws[i >> 2] >> (8 * (i & 3))) & 0xffu;
+        const int lo = (int)(byte & 15u) - 8, hi = (int)(byte >> 4) - 8;
+        v[2 * i] = (float)lo * d;
+        v[2 * i + 1] = (float)hi * d;
+        if (vi) vi[2 * i] = lo, vi[2 * i + 1] = hi;
+    }
+}
 
 // in-place normalized Walsh-Hadamard transform of n values in shared memory (n threads)
 __device__ void fwht_smem(float* v, int n, int tid) {
@@ -1180,7 +1198,21 @@ __global__ void k_qsa_prep(const float* __restrict__ qf, const float* __restrict
     }
     const int h = is_k ? hh - n_head : hh - n_head - n_kv;
     void* cache = is_k ? kv.k : kv.v;
-    if (kv.int8) {
+    if (kv.int4) {
+        // symmetric group-32 INT4 (q in [-7, 7], packed nibble q+8); one warp is one group
+        const float amax = warp_max(fabsf(x));
+        const float dd = amax / 7.0f;
+        const float id = dd ? 1.0f / dd : 0.0f;
+        int q = (int)roundf(x * id);
+        q = max(-7, min(7, q));
+        const uint32_t nib = (uint32_t)(q + 8);
+        const uint32_t other = __shfl_down_sync(0xffffffffu, nib, 1);
+        const int row = kv.ring > 0 ? pos.s % kv.ring : pos.s;
+        uint8_t* rp = (uint8_t*)cache + ((size_t)row * n_kv + h) * KV4_ROW;
+        const int lane = d & 31;
+        if ((lane & 1) == 0) rp[d >> 1] = (uint8_t)(nib | (other << 4));
+        if (lane == 0) ((__half*)(rp + KV4_SCALES))[d >> 5] = __float2half(dd);
+    } else if (kv.int8) {
         // q8_0 per 32 values; one warp is one block
         const float amax = warp_max(fabsf(x));
         const float dd = amax / 127.0f;
@@ -1277,7 +1309,17 @@ __global__ void __launch_bounds__(256) k_qsa_attend(const float* __restrict__ q,
             const int p = pos_s[r];
             if (S ? r < nk : p >= 0) {
                 const size_t row = (size_t)p * n_kv + kvh;
-                if (kv.int8) {
+                if (kv.int4 && !S) {
+                    float kvv[16]; int vi[16];
+                    kv4_dequant16((const uint8_t*)kv.k + row * KV4_ROW, seg, kvv, nullptr);
+#pragma unroll
+                    for (int i = 0; i < 16; ++i) Kf[r][seg * 16 + (seg >= 8) + i] = kvv[i];
+                    const uint8_t* vr = (const uint8_t*)kv.v + row * KV4_ROW;
+                    kv4_dequant16(vr, seg, kvv, vi);
+#pragma unroll
+                    for (int i = 0; i < 16; ++i) Vi[r][seg * 16 + i] = (int8_t)vi[i];
+                    if ((seg & 1) == 0) Vd[r][seg >> 1] = __half2float(((__half*)(vr + KV4_SCALES))[seg >> 1]);
+                } else if (kv.int8) {
                     const block_q8_0* kb = (S ? kvs_row(kv, p, kvh, 0) : (const block_q8_0*)kv.k + row * (HD / 32)) + seg / 2;
                     const float d = __half2float(kb->d);
                     const int8_t* kq = kb->qs + (seg % 2) * 16;
@@ -1409,7 +1451,21 @@ __global__ void __launch_bounds__(256) k_qsa_attend_tq(const float* __restrict__
             const int p = pos_s[r];
             if (p >= 0) {
                 const size_t row = (size_t)p * n_kv + kvh;
-                if (kv.int8) {
+                if (kv.int4) {
+                    const int g = seg >> 2;
+                    const uint8_t* kr = (const uint8_t*)kv.k + row * KV4_ROW + g * 16 + (seg & 3) * 4;
+                    const uint32_t kw = *(const uint32_t*)kr;
+                    const float kd = __half2float(((__half*)((const uint8_t*)kv.k + row * KV4_ROW + KV4_SCALES))[g]);
+                    const uint8_t* vr = (const uint8_t*)kv.v + row * KV4_ROW + g * 16 + (seg & 3) * 4;
+                    const uint32_t vw = *(const uint32_t*)vr;
+                    const float vd = __half2float(((__half*)((const uint8_t*)kv.v + row * KV4_ROW + KV4_SCALES))[g]);
+#pragma unroll
+                    for (int i = 0; i < 8; ++i) {
+                        Kf[r][seg * 8 + i] = (float)((int)((kw >> (4 * i)) & 15u) - 8) * kd;
+                        Vi[r][seg * 8 + i] = (int8_t)((int)((vw >> (4 * i)) & 15u) - 8);
+                    }
+                    if ((seg & 3) == 0) Vd[r][g] = vd;
+                } else if (kv.int8) {
                     const block_q8_0* kb = (const block_q8_0*)kv.k + row * (HD / 32) + seg / 4;
                     const float d = __half2float(kb->d);
                     const int8_t* kq = kb->qs + (seg % 4) * 8;
@@ -3340,6 +3396,39 @@ void hc_post(float* res, const float* out, const float* inject, int T, int n_emb
     k_hc_post<<<dim3((n_embd + 255) / 256, T), 256, 0, st>>>(res, out, inject, n_embd, hc);
 }
 
+// fused HC up+mix (hcupmix8.cuh). Buffers lo_xh/lo_sinv are per-device, grown on demand (~1.1 MiB at T=2048).
+bool hc_up_mix8(const uint8_t* Wup, size_t rb, const float* li, int ld, int n_lo, bool has_inject, const float* res,
+                const float* scales, const float* nw, float* mixed, float* inject, int T, int n_embd, cudaStream_t st) {
+    if (!env_int("NEO_HC_UPMIX8", 0) || T < 32 || n_embd != 2048 || n_lo != 256) return false;
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 16) return false;
+    struct Buf {
+        __half* xh = nullptr;
+        float* sinv = nullptr;
+        size_t cap = 0;  // tokens
+    };
+    static thread_local Buf buf[16];
+    Buf& B = buf[dev];
+    if (B.cap < (size_t)T) {
+        if (B.xh) cudaFree(B.xh);
+        if (B.sinv) cudaFree(B.sinv);
+        B.xh = nullptr, B.sinv = nullptr, B.cap = 0;
+        if (cudaMalloc(&B.xh, (size_t)T * 256 * sizeof(__half)) != cudaSuccess) return false;
+        if (cudaMalloc(&B.sinv, (size_t)T * sizeof(float)) != cudaSuccess) {
+            cudaFree(B.xh);
+            B.xh = nullptr;
+            return false;
+        }
+        B.cap = (size_t)T;
+    }
+    if (!neo::hcup8::launch(Wup, rb, li, ld, ld, n_lo, has_inject, res, scales, nw, mixed, inject, B.xh, B.sinv, T,
+                            n_embd, st))
+        return false;
+    xn_changed(mixed);
+    CK(cudaGetLastError());
+    return true;
+}
+
 void gdn_conv(const float* qkvz, int ld, float* conv_state, const float* w, float* out, int T, int channels, bool commit,
               cudaStream_t st) {
     static const int c8 = env_int("NEO_GDN_CONV8", 1);  // 0: one token at a time. Same results
@@ -3464,6 +3553,7 @@ void qsa_attend(const float* q, KVView kv, float* out, float* part, int pos0, co
                 int n_kv, float scale, cudaStream_t st, const int* cells, const int* ncell, int lmax, int nch_force, int t1, int t2, int last, AttGate* ag) {
     const bool S = kv.ring > 0;
     if (S && !kv.int8) throw std::runtime_error("K/V streaming: int8 cache only");
+    if (S && kv.int4) throw std::runtime_error("K/V streaming: INT4 cache needs the full-context ring");
     if (t2 <= 0) t2 = T;
     int nch;
     if (nch_force > 0) {
@@ -3494,7 +3584,13 @@ void qsa_attend(const float* q, KVView kv, float* out, float* part, int pos0, co
         static const int pf = env_int("NEO_ATTN_PF", 1);
         const dim3 g(n_kv, nch, t2 - t1);
         static const int env_c = env_int("NEO_ATTN_C", 1);
-        if ((n_kv == 2 || n_kv == 1) && (g_attn_c < 0 ? env_c : g_attn_c)) qsa_attend_c(q, kv, part, dpos, T, n_head, n_kv, nch, scale, cells, ncell, lmax, t1, t2, st);
+        static const int attn_tc = env_int("NEO_ATTN_TC", 0);  // 1: Volta HMMA prompt attention (attn_tc.cuh, int8 KV); 0: old path
+        static const int attn_tc2 = env_int("NEO_ATTN_TC2", 0);  // 1: shared-staging Volta HMMA prompt attention (attn_tc2.cuh, int8 KV); 0: off
+        if (attn_tc2 && (n_kv == 1 || n_kv == 2) && kv.int8 && !kv.int4 && n_head / n_kv == 8)
+            qsa_attend_tc2(q, kv, part, dpos, T, n_head, n_kv, nch, scale, cells, ncell, lmax, t1, t2, st);
+        else if (attn_tc && (n_kv == 1 || n_kv == 2) && kv.int8 && !kv.int4 && n_head / n_kv == 8)
+            qsa_attend_tc(q, kv, part, dpos, T, n_head, n_kv, nch, scale, cells, ncell, lmax, t1, t2, st);
+        else if ((n_kv == 2 || n_kv == 1) && (kv.int4 || (g_attn_c < 0 ? env_c : g_attn_c))) qsa_attend_c(q, kv, part, dpos, T, n_head, n_kv, nch, scale, cells, ncell, lmax, t1, t2, st);
         else if (S && pf) k_qsa_attend_s<true, true><<<g, 256, 0, st>>>(q, kv, part, dpos, T, n_head, n_kv, scale, cells, ncell, lmax, t1);
         else if (S) k_qsa_attend_s<true, false><<<g, 256, 0, st>>>(q, kv, part, dpos, T, n_head, n_kv, scale, cells, ncell, lmax, t1);
         else if (pf) k_qsa_attend_s<false, true><<<g, 256, 0, st>>>(q, kv, part, dpos, T, n_head, n_kv, scale, cells, ncell, lmax, t1);

@@ -7,6 +7,9 @@ import socket
 import subprocess
 
 P100 = {"15f8": "Tesla P100-PCIE-16GB", "15f9": "Tesla P100-SXM2-16GB", "15f7": "Tesla P100-PCIE-12GB"}
+# V100 profile cards: a separate list; P100 entries above stay untouched (p100 is the shared "supported Tesla" flag internally)
+V100 = {"1db4": "Tesla V100-PCIE-16GB", "1db5": "Tesla V100-PCIE-32GB", "1db6": "Tesla V100-SXM2-16GB"}
+TESLA = {**P100, **V100}
 DRIVER_MIN, DRIVER_LAST = 525, 580  # CUDA 12.x needs 525 or newer; 580 is the last branch with Pascal cards
 # MiB of VRAM a server takes, by context, at its smallest prompt batch (512)
 VRAM_MIN = {65536: 15500, 98304: 15920}
@@ -108,7 +111,7 @@ def pci_cards():
             continue
         dev = read(d + "/device")[2:].lower()
         drv = os.path.basename(os.path.realpath(d + "/driver")) if os.path.exists(d + "/driver") else ""
-        out.append({"id": dev, "p100": dev in P100, "driver": drv, "bus": os.path.basename(d)})
+        out.append({"id": dev, "p100": dev in TESLA, "driver": drv, "bus": os.path.basename(d)})
     return out
 
 
@@ -131,7 +134,7 @@ def smi():
         lim = TEST_VRAM[0] if len(TEST_VRAM) == 1 else TEST_VRAM[c["index"]] if c["index"] < len(TEST_VRAM) else 0
         if 0 < lim < c["total"]:
             c.update(total=lim, free=max(0, lim - (c["total"] - c["free"])))
-        c["p100"] = c["dev"] in P100 or "P100" in c["name"]
+        c["p100"] = c["dev"] in TESLA or "P100" in c["name"] or "V100" in c["name"]
         c["small"] = c["p100"] and 0 < c["total"] < 15000  # the 12 GB card: it holds a part of the experts (engine/src/experts.h)
         cards.append(c)
     return cards, ""

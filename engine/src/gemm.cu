@@ -9,6 +9,9 @@
 #include "util.h"
 #include "gemmh.cuh"
 #include "gemmn.h"
+#ifdef NEO_V100_PROFILE
+#include "gemmk_kmma_v100.cuh"
+#endif
 
 namespace neo {
 
@@ -641,6 +644,21 @@ void launchH(const DW& W, const int* xrow, float* Y, int ldy, const int* yrow, c
              int max_tiles, int mode, int bt, cudaStream_t st, int ks, float* part, size_t pstride) {
     Scratch& S = scratch();  // one thread-local lookup per call, not per use
     if constexpr (gh_type<T>()) {
+#ifdef NEO_V100_PROFILE
+        if constexpr (T == T_Q4_K || T == T_Q5_K || T == T_Q6_K) {
+            constexpr size_t QB = T == T_Q6_K ? 210 : T == T_Q5_K ? 176 : 144;
+            const size_t kraw = (size_t)(W.K / 256) * QB;
+            const size_t kpad = W.K == 256 ? (kraw + 15) / 16 * 16 : (kraw + 3) / 4 * 4;
+            static const int kmma = env_int("NEO_KMMA", 0);
+            if (kmma && bt == 128 && W.E >= 2 && W.M % 128 == 0 && W.K % 256 == 0 &&
+                (W.row_bytes == kraw || W.row_bytes == kpad) && xrow && yrow && ks == 1 && mode == 0 && S.xh && S.xsinv &&
+                (T == T_Q6_K || S.xs16)) {
+                kmma_v100::launch<T>(W.d, W.row_bytes, W.expert_bytes(), (int)W.K, (int)W.M, S.xh, S.xsinv, S.xs16,
+                                     xrow, Y, ldy, yrow, tiles, ntiles, max_tiles, st);
+                return;
+            }
+        }
+#endif
         dim3 grid((unsigned)((W.M + 127) / 128), (unsigned)max_tiles, (unsigned)ks);
         if (g_gn && ks_ok(W, ks) && bt == ((gc_bit(T) & 4) ? 64 : 128) && (gc_mask() & gc_bit(T)) && (!kq_t(T) || (yrow && gemm_c_expert(W)) || S.kq_dense)) {
             if constexpr (gc_bit(T) != 0) {
@@ -1050,11 +1068,12 @@ void gemm(const DW& W, const float* X, float* Y, int T, int ldy, int mode, cudaS
         // one block per SM: a few long blocks leave SMs idle in the last round (M = 2048, T = 1024: 128 blocks on 56 SMs).
         // Split K in 2 or 3 parts when that shortens the rounds by more than a tenth.
         static const int ksd = env_int("NEO_GN_KSD", 1);
+        const int smn = S.hct_nsm ? S.hct_nsm : 56;  // 56 on P100; 80 on V100
         const int nb = (((like ? like : T) + 127) / 128) * (int)((W.M + 127) / 128);
-        double best = (nb + 55) / 56;
+        double best = (nb + smn - 1) / smn;
         ks = 1;
         for (int k = 2; ksd && k <= std::min<int>(W.M < 1024 ? 8 : 3, (int)(W.K / 512)) && (size_t)k * (like ? like : T) * ldy <= KPART_N; ++k) {
-            const double c = (double)((nb * k + 55) / 56) / k;
+            const double c = (double)((nb * k + smn - 1) / smn) / k;
             if (c < 0.9 * best) best = c, ks = k;
         }
     }
@@ -1206,6 +1225,16 @@ void gemm_set_h2(int on) { g_h2 = on; }
 void gemm_set_n(int on) { g_gn = on; }
 void gemm_set_dbg(int v) { gemmn_set_dbg(v); }
 void gemm_set_c(int mask) { g_gc = mask; }
+bool gemm_kmma_tile128(const DW& W) {
+    static const int on = env_int("NEO_KMMA", 0);
+    if (!on) return false;
+    const uint32_t t = W.type;
+    if (t != T_Q4_K && t != T_Q5_K && t != T_Q6_K) return false;
+    const size_t qb = t == T_Q6_K ? 210 : t == T_Q5_K ? 176 : 144;
+    const size_t kraw = (size_t)(W.K / 256) * qb;
+    const size_t kpad = W.K == 256 ? (kraw + 15) / 16 * 16 : (kraw + 3) / 4 * 4;
+    return W.E >= 2 && W.M >= 128 && W.M % 128 == 0 && W.K % 256 == 0 && (W.row_bytes == kraw || W.row_bytes == kpad);
+}
 bool gemm_c_expert(const DW& W) {
     if (g_h2 < 0) g_h2 = env_int("NEO_GEMM_H2", 1);
     if (kq_t((int)W.type))  // two cards' halves: 256 rows of 2048, or rows of 256

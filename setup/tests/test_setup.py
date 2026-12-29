@@ -1502,7 +1502,7 @@ class Models(Base):
                 p = os.path.join(d, m, f"neo-{k:016x}.{e}")
                 open(p, "wb").write(b)
                 os.utime(p, (time.time() - age,) * 2)
-        self.assertEqual({m: n for m, (n, _) in forget.used(c).items()}, {"": 0, "ista": 0, "swift": 2, "iq2s": 1, "q4": 1})
+        self.assertEqual({m: n for m, (n, _) in forget.used(c).items()}, {"": 0, "ista": 0, "swift": 2, "iq2s": 1, "q4": 1, "swift4": 0})
         all_ = sum(b for _, b in forget.used(c).values())
         self.assertEqual(forget.trim(c, all_, {"q4"}), 0)
         self.assertGreaterEqual(forget.trim(c, all_ - mb, {"q4"}), mb)  # q4 is loaded and stays, though it is the oldest

@@ -299,7 +299,11 @@ void* neo_open_pair(const char* path, int ctx, int batch, int mtp, int lookup, i
         go.mtp = mtp != 0;
         go.lookup = lookup != 0;
         go.mtp_odds = env_int("NEO_DRAFT_ODDS", 1) != 0;  // NEO_DRAFT_ODDS=0 NEO_DRAFT_MATCH=3: the drafting of 0.10
+#ifdef NEO_V100_PROFILE
+        go.mtp_max = std::min(15, env_int("NEO_MTP_MAX", go.mtp_odds ? 5 : 3));
+#else
         go.mtp_max = std::min(5, env_int("NEO_MTP_MAX", go.mtp_odds ? 5 : 3));
+#endif
         go.lookup_min = env_int("NEO_DRAFT_MATCH", go.lookup_min);
         if (const char* v = getenv("NEO_MTP_GATE")) go.mtp_gate = (float)atof(v);
         c->path = path;

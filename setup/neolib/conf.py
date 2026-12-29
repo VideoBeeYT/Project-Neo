@@ -61,8 +61,8 @@ OLD = ("variant", "gpus", "gpu", "model", "ngram_file", "alias")  # before 1.0 t
 # ---- models ----------------------------------------------------------------------------------------------------------
 # Each model file that Neo knows (models.py says more) has settings of its own, named model.setting: q4.context. They all are equal; what is
 # loaded where is the setting loaded.
-MODELS = ("ista", "swift", "iq2s", "q4")
-NAMES = {"ista": "qwen4-35b-a3b-iq3_xxs", "swift": "swift-qwen4-35b-a3b-iq3_xxs", "iq2s": "qwen4-35b-a3b-iq2_s", "q4": "qwen4-35b-a3b-q4_k_xl"}  # in the API
+MODELS = ("ista", "swift", "iq2s", "q4", "swift4")
+NAMES = {"ista": "qwen4-35b-a3b-iq3_xxs", "swift": "swift-qwen4-35b-a3b-iq3_xxs", "iq2s": "qwen4-35b-a3b-iq2_s", "q4": "qwen4-35b-a3b-q4_k_xl", "swift4": "swift-qwen4-35b-a3b-q4_k_xl"}  # in the API
 OWN = {"context": "Its context; empty: the setting context.", "slots": "Its conversations at once on each card; empty: the setting slots.",
        "index_bits": "Its context index; empty: the setting index_bits.", "alias": "Its name in the API; empty: {name}.",
        "cards": "The cards it was loaded on last.", "model": "Its file (split 1 of 2).", "ngram_file": "Its n-gram table, if that is not next to it."}

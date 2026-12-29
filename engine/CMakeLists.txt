@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.24)
 # NEO_CPU_ONLY: no CUDA at all, for machines without a card or a toolkit (the GitHub tests): only the CPU-only libraries and
 # programs below. The engine itself needs CUDA; this does not build it.
 option(NEO_CPU_ONLY "only the parts that build without CUDA" OFF)
+# NEO_V100_PROFILE=ON: build the separate V100 (sm_70) working profile. It is an sm_70-only engine (the Volta
+# kernels emit mma.sync for sm_70; see docs/V100_PROFILE.md); the default build remains the upstream P100 sm_60-only one.
+option(NEO_V100_PROFILE "build the sm_70 V100 working profile (sm_70-only engine)" OFF)
 if(NEO_CPU_ONLY)
   project(project_neo LANGUAGES C CXX)
 else()
@@ -14,7 +17,11 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-  set(CMAKE_CUDA_ARCHITECTURES 60)
+  if(NEO_V100_PROFILE)
+    set(CMAKE_CUDA_ARCHITECTURES 70)
+  else()
+    set(CMAKE_CUDA_ARCHITECTURES 60)
+  endif()
 endif()
 # -ftz=false: the lane-sliced kernels (ls.cuh) read quant fields as denormal floats; never --use_fast_math
 set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} --expt-relaxed-constexpr -ftz=false")
@@ -85,6 +92,9 @@ set(NEO_SRC
   src/model.cu
 )
 add_library(neo STATIC ${NEO_SRC})
+if(NEO_V100_PROFILE)
+  target_compile_definitions(neo PUBLIC NEO_V100_PROFILE=1)
+endif()
 # NEO_TIMING=ON: the engine's timing hooks for engine/tests/bench_steps (off by default: not in the server's library)
 option(NEO_TIMING "build the step-cost bench and its timing hooks" OFF)
 if(NEO_TIMING)

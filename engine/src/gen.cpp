@@ -1165,8 +1165,25 @@ int Generator::step(std::vector<int>& out) {
 
 // The MTP block's drafts: a token goes into the window while its chance of being accepted, times what a token is worth now, pays for
 // its column, counting what drafting on may bring
+static int forced_drafts() {
+#ifdef NEO_V100_PROFILE
+    int f = getenv("NEO_FORCE_DRAFT") ? atoi(getenv("NEO_FORCE_DRAFT")) : 0;
+    if (const char* path = getenv("NEO_DRAFT_FILE")) {
+        FILE* fp = fopen(path, "r");
+        if (fp) {
+            int v = 0;
+            if (fscanf(fp, "%d", &v) == 1) f = v;
+            fclose(fp);
+        }
+    }
+    return f;
+#else
+    return 0;
+#endif
+}
 void Generator::draft_chain(std::vector<int>& d) {
     const int pos = (int)seq_.size();
+    const int force = std::max(0, std::min(forced_drafts(), opt_.mtp_max));
     const double worth = gain_ms_ / gain_n_;  // ms per token, lately
     const SampleParams greedy;
     double cum = 1;
@@ -1188,10 +1205,10 @@ void Generator::draft_chain(std::vector<int>& d) {
             ahead = std::max(ahead, v - (cost_[i + 2] - cost_[k + 2]));
         }
         // several conversations on the card: a lone token cannot share a step with the others, so one draft always goes
-        if ((k > 0 || !gate) && cum * worth + ahead < cost_[k + 2] - cost_[k + 1]) break;
+        if (k >= force && (k > 0 || !gate) && cum * worth + ahead < cost_[k + 2] - cost_[k + 1]) break;
         d.push_back(t);
         prev = t;
-        if (ahead <= 0) break;
+        if (ahead <= 0 && k + 1 >= force) break;
     }
 }
 

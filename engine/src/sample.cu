@@ -153,15 +153,22 @@ constexpr int SHORT = 16;
 __device__ float cut_row(const float* __restrict__ l, int V, const SampleParams& sp, float lmax) {
     const float it = 1.0f / sp.temp;
     const bool topk = sp.top_k > 0 && sp.top_k < V, topp = sp.top_p < 1.f;
-    float s[SHORT];
+    // Keep the short list in scalar registers: a dynamically indexed float s[16] lives in local (stack) memory,
+    // which put a 64-byte local-memory read loop into every sample on Volta (zero-spill audit).
+    float s0 = 0.f, s1 = 0.f, s2 = 0.f, s3 = 0.f, s4 = 0.f, s5 = 0.f, s6 = 0.f, s7 = 0.f;
+    float s8 = 0.f, s9 = 0.f, s10 = 0.f, s11 = 0.f, s12 = 0.f, s13 = 0.f, s14 = 0.f, s15 = 0.f;
+#define S_SET(k) case k: s##k = l[i]; break;
     int n = 0;
     const float floor_ = lmax - 12.f * sp.temp;
     if (topk || topp)
         for (int i = threadIdx.x; i < V; i += NT)
             if (l[i] >= floor_) {
-                if (n < SHORT) s[n] = l[i];
+                if (n < SHORT)
+                    switch (n) { S_SET(0) S_SET(1) S_SET(2) S_SET(3) S_SET(4) S_SET(5) S_SET(6) S_SET(7)
+                                 S_SET(8) S_SET(9) S_SET(10) S_SET(11) S_SET(12) S_SET(13) S_SET(14) S_SET(15) }
                 ++n;
             }
+#undef S_SET
     bool fits = bred_count(n > SHORT) == 0;
     float thr = -FLT_MAX;
     if (topk) {  // the k-th largest logit by bisection over the value range
@@ -177,7 +184,11 @@ __device__ float cut_row(const float* __restrict__ l, int V, const SampleParams&
                     lo = mid;
                     continue;
                 }
-                for (int i = 0; i < n; ++i) c += s[i] >= mid;
+#define S_GE(k) (k < n && s##k >= mid)
+                c += (int)S_GE(0) + (int)S_GE(1) + (int)S_GE(2) + (int)S_GE(3) + (int)S_GE(4) + (int)S_GE(5) +
+                     (int)S_GE(6) + (int)S_GE(7) + (int)S_GE(8) + (int)S_GE(9) + (int)S_GE(10) + (int)S_GE(11) +
+                     (int)S_GE(12) + (int)S_GE(13) + (int)S_GE(14) + (int)S_GE(15);
+#undef S_GE
             } else
                 for (int i = threadIdx.x; i < V; i += NT) c += l[i] >= mid;
             c = bred_count(c);
@@ -191,8 +202,10 @@ __device__ float cut_row(const float* __restrict__ l, int V, const SampleParams&
         auto mass = [&](float c, bool list) {
             float m = 0.f;
             if (list) {
-                for (int i = 0; i < n; ++i)
-                    if (s[i] >= c && s[i] >= thr) m += expf((s[i] - lmax) * it);
+#define S_ADD(k) if (k < n && s##k >= c && s##k >= thr) m += expf((s##k - lmax) * it);
+                S_ADD(0) S_ADD(1) S_ADD(2) S_ADD(3) S_ADD(4) S_ADD(5) S_ADD(6) S_ADD(7)
+                S_ADD(8) S_ADD(9) S_ADD(10) S_ADD(11) S_ADD(12) S_ADD(13) S_ADD(14) S_ADD(15)
+#undef S_ADD
             } else
                 for (int i = threadIdx.x; i < V; i += NT)
                     if (l[i] >= c && l[i] >= thr) m += expf((l[i] - lmax) * it);
@@ -229,11 +242,12 @@ __global__ void __launch_bounds__(NT) k_sample(const float* __restrict__ logits,
     bargmax(mv, mi, &s_bv, &s_bi);
     const float lmax = s_bv;
     const int amax = s_bi;
-    // top probability at temperature 1
-    float se = 0.f;
-    for (int i = threadIdx.x; i < V; i += NT) se += expf(l[i] - lmax);
-    se = bred(se, false);
-    if (threadIdx.x == 0 && out_p) out_p[r] = 1.0f / se;
+    if (out_p) {  // top probability at temperature 1 (only when asked for)
+        float se = 0.f;
+        for (int i = threadIdx.x; i < V; i += NT) se += expf(l[i] - lmax);
+        se = bred(se, false);
+        if (threadIdx.x == 0) out_p[r] = 1.0f / se;
+    }
     if (sp.temp <= 0.f) {
         if (threadIdx.x == 0) out_tok[r] = amax;
         return;

@@ -265,9 +265,11 @@ __global__ void __launch_bounds__(KQ_NW * 32, 3) k_kq_dn3(const uint8_t* __restr
 // blocks per token: about three an SM in all, so that windows prepare the activations once for more rows
 static int kq_blocks(int T) {
     static const int f = env_int("NEO_KQ_BLOCKS", 0);
-    return f ? f : T == 1 ? KQ_BPT : T <= 3 ? 56 : T <= 6 ? 28 : 14;
+    const int sm = scratch().hct_nsm ? scratch().hct_nsm : 56;
+    return f ? f : T == 1 ? sm * 2 : T <= 3 ? sm : T <= 6 ? std::max(1, sm / 2) : std::max(1, sm / 4);
 }
 static int kq_blocks3(int T) {  // k_kq_gu3: two an SM
-    static const int f = env_int("NEO_KQ3_BLOCKS", 112);
-    return std::max(1, f / T);
+    static const int f = env_int("NEO_KQ3_BLOCKS", 0);
+    const int sm = scratch().hct_nsm ? scratch().hct_nsm : 56;
+    return std::max(1, (f ? f : sm * 2) / T);
 }

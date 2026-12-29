@@ -23,6 +23,7 @@ struct KVView {
     void* k = nullptr;
     void* v = nullptr;
     bool int8 = true;
+    bool int4 = false;           // V100 profile: QSA K/V rows are 8x(16B nibbles + half scale) = 144 B (full-context ring only)
     int half = 2 * KVS_HEAD;     // bytes of a block's K
     // streaming (ring > 0): k / v hold the ring's rows, position p at p % ring
     int ring = 0;

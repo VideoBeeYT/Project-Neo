@@ -12,12 +12,20 @@ namespace neo {
 
 __device__ __forceinline__ uint4 q8l_ld128(const uint8_t* p) {
     uint4 v;
+#if defined(NEO_V100_PROFILE) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+    asm volatile("ld.global.cs.v4.u32 {%0, %1, %2, %3}, [%4];" : "=r"(v.x), "=r"(v.y), "=r"(v.z), "=r"(v.w) : "l"(p));
+#else
     asm volatile("ld.global.cg.v4.u32 {%0, %1, %2, %3}, [%4];" : "=r"(v.x), "=r"(v.y), "=r"(v.z), "=r"(v.w) : "l"(p));
+#endif
     return v;
 }
 __device__ __forceinline__ uint32_t q8l_ld16(const uint8_t* p) {
     unsigned short v;
+#if defined(NEO_V100_PROFILE) && defined(__CUDA_ARCH__) && __CUDA_ARCH__ >= 700
+    asm volatile("ld.global.cs.u16 %0, [%1];" : "=h"(v) : "l"(p));
+#else
     asm volatile("ld.global.cg.u16 %0, [%1];" : "=h"(v) : "l"(p));
+#endif
     return v;
 }
 

@@ -20,9 +20,9 @@ struct Lent {
     uint8_t* p;
     size_t n, used;
 };
-std::vector<Lent> lent;
-std::map<void*, int> tmp_at;  // temporary -> lent region
-std::map<int, int> tmp_cnt;
+thread_local std::vector<Lent> lent;
+thread_local std::map<void*, int> tmp_at;  // temporary -> lent region
+thread_local std::map<int, int> tmp_cnt;  // one set per loading card thread (parallel duo load)
 }  // namespace
 
 size_t gpu_round(size_t n) {
