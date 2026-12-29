@@ -1,0 +1,61 @@
+neo: one conversation store for 1 cards: pages of 49.6 MiB, snapshots of 65.4 MiB, up to 2.8 GB
+neo: the cards keep the whole context of 262144 tokens; system memory holds conversations that are set aside
+neo: half2 prompt GEMM on (NEO_GEMM_H2=0 for fp32): fp16 weights q and activations, 16-term partials
+neo: 4 matrices (0.43 GB) in lane-sliced layouts, rows checked (0.0 s)
+neo: 380 Q8_0 matrices (1.11 GB) in Q8L, rows checked (0.3 s)
+neo: 0 IQ3_S expert matrices (0.00 GB) in I3L, every row checked (0.0 s)
+neo: 0 IQ2 / IQ3_XXS expert matrices (0.00 GB) in D2L, every row checked (0.0 s)
+neo: half2 GEMM decomposition checked on every value (0.1 s)
+neo: n-gram table stays on disk (NEO_NGRAM=ssd), token embedding copied to RAM (0.3 GB)
+neo: draft set /home/gabriels/Project-Neo/engine/data/draft_set_qwen4.txt, 32768 tokens (55.1 MB)
+neo: loaded in 109.7 s: weights 12.87 GB in VRAM, K/V 1.57 GB (int8, 262144 ctx), batch 4096, free 410 MiB
+neo: two cards as one: the second half goes to card 1
+neo: the cards keep the whole context of 262144 tokens; system memory holds conversations that are set aside
+neo: half2 prompt GEMM on (NEO_GEMM_H2=0 for fp32): fp16 weights q and activations, 16-term partials
+14:22:52 503: The model is still loading; try again in a moment.
+14:22:52 "POST /v1/chat/completions HTTP/1.1" 503 -
+neo: 4 matrices (0.43 GB) in lane-sliced layouts, rows checked (0.0 s)
+neo: 380 Q8_0 matrices (1.11 GB) in Q8L, rows checked (0.3 s)
+neo: 0 IQ3_S expert matrices (0.00 GB) in I3L, every row checked (0.0 s)
+neo: 0 IQ2 / IQ3_XXS expert matrices (0.00 GB) in D2L, every row checked (0.0 s)
+neo: half2 GEMM decomposition checked on every value (0.3 s)
+neo: n-gram table stays on disk (NEO_NGRAM=ssd), token embedding shared with the other cards (0.3 GB)
+neo: draft set /home/gabriels/Project-Neo/engine/data/draft_set_qwen4.txt, 32768 tokens (55.1 MB)
+neo: loaded in 135.2 s: weights 12.87 GB in VRAM, K/V 1.57 GB (int8, 262144 ctx), batch 4096, free 410 MiB
+neo: arithmetic probe 7697ab35e52a7090 (3292 ms)
+neo: ready: all VRAM reserved, 312 MiB of 16144 MiB left free
+neo: ready: all VRAM reserved, 312 MiB of 16144 MiB left free
+neo: conversations are parked in up to 2.6 GB of system memory
+Project Neo server on 127.0.0.1:8094 (ctx 262144, batch 4096, index 8 bits, effort xhigh)
+14:23:51 "POST /v1/chat/completions HTTP/1.1" 200 -
+neo: the prompt shares 39194 tokens with the last sequence (39449 tokens; then token 760 there, -1 here): continuing from a snapshot, 39194 of 39194 tokens kept
+14:23:52 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:25:29 "GET /v1/models HTTP/1.1" 200 -
+14:26:22 "GET /v1/models HTTP/1.1" 200 -
+14:26:23 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:26:29 "GET /v1/models HTTP/1.1" 200 -
+14:27:12 "GET /v1/models HTTP/1.1" 200 -
+14:27:37 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:27:37 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:27:37 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:27:37 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:27:37 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:27:37 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:27:37 "POST /v1/chat/completions HTTP/1.1" 200 -
+neo: the prompt shares 40 tokens with the last sequence (56 tokens; then token 16 there, -1 here): continuing from a snapshot, 40 of 40 tokens kept
+neo: the prompt shares 40 tokens with the last sequence (56 tokens; then token 16 there, -1 here): continuing from a snapshot, 40 of 40 tokens kept
+neo: the prompt shares 40 tokens with the last sequence (56 tokens; then token 16 there, -1 here): continuing from a snapshot, 40 of 40 tokens kept
+neo: the prompt shares 40 tokens with the last sequence (56 tokens; then token 16 there, -1 here): continuing from a snapshot, 40 of 40 tokens kept
+neo: the prompt shares 40 tokens with the last sequence (56 tokens; then token 16 there, -1 here): continuing from a snapshot, 40 of 40 tokens kept
+neo: the prompt shares 40 tokens with the last sequence (56 tokens; then token 16 there, -1 here): continuing from a snapshot, 40 of 40 tokens kept
+14:27:39 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:28:07 "POST /v1/chat/completions HTTP/1.1" 200 -
+neo: the prompt shares 26190 tokens with the last sequence (26251 tokens; then token 18103 there, 248046 here): continuing from a snapshot, 25897 of 26701 tokens kept
+14:28:07 "POST /v1/chat/completions HTTP/1.1" 200 -
+neo: the prompt shares 26190 tokens with the last sequence (26729 tokens; then token 248046 there, 18103 here): continuing from a snapshot, 25897 of 26286 tokens kept
+14:28:08 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:28:09 "POST /v1/chat/completions HTTP/1.1" 200 -
+14:28:10 "POST /v1/chat/completions HTTP/1.1" 200 -
+neo: back to a parked conversation at token 26422 of 26705 (24 ms)
+neo: the prompt shares 12 tokens with the last sequence (537 tokens; then token 248046 there, 271 here): continuing from a snapshot, 26422 of 26705 tokens kept
+14:29:52 "POST /v1/chat/completions HTTP/1.1" 200 -

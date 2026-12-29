@@ -1,0 +1,4 @@
+{"run": "C", "prompt_tokens": 39194, "completion_tokens": 256, "prompt_ms": 9908.5, "prompt_tps": 3955.6, "pred_ms": 1380.8, "pred_tps": 184.7, "draft_n": 213, "draft_acc": 174, "steps": 81, "wall": 11.68, "preview": ""}
+{"run": "C", "prompt_tokens": 39194, "completion_tokens": 256, "prompt_ms": 10.1, "prompt_tps": 0.0, "pred_ms": 1106.0, "pred_tps": 230.6, "draft_n": 213, "draft_acc": 174, "steps": 81, "wall": 1.25, "preview": ""}
+{"run": "C", "prompt_tokens": 39194, "completion_tokens": 256, "prompt_ms": 9.5, "prompt_tps": 0.0, "pred_ms": 1106.9, "pred_tps": 230.4, "draft_n": 213, "draft_acc": 174, "steps": 81, "wall": 1.22, "preview": ""}
+{"run": "C", "prompt_tokens": 39194, "completion_tokens": 256, "prompt_ms": 9.5, "prompt_tps": 0.0, "pred_ms": 1105.4, "pred_tps": 230.7, "draft_n": 213, "draft_acc": 174, "steps": 81, "wall": 1.21, "preview": ""}

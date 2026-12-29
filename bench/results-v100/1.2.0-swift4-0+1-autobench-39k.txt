@@ -1,0 +1,6 @@
+[13:58:45] waiting for PREWARM_DONE
+[14:04:31] prewarm done; running bench39k
+{"run": "A", "prompt_tokens": 39194, "completion_tokens": 256, "prompt_ms": 9611.2, "prompt_tps": 4077.9, "pred_ms": 1353.5, "pred_tps": 188.4, "draft_n": 229, "draft_acc": 176, "steps": 83, "wall": 11.8, "preview": ""}
+{"run": "B", "prompt_tokens": 39194, "completion_tokens": 256, "prompt_ms": 9348.6, "prompt_tps": 4192.5, "pred_ms": 1232.0, "pred_tps": 207.0, "draft_n": 225, "draft_acc": 176, "steps": 81, "wall": 10.78, "preview": "**Summary (~100 words)**\n\nAll 300+ notes are identical, containing no conflictin"}
+{"run": "C", "prompt_tokens": 39194, "completion_tokens": 256, "prompt_ms": 9570.1, "prompt_tps": 4095.5, "pred_ms": 1233.7, "pred_tps": 206.7, "draft_n": 234, "draft_acc": 174, "steps": 86, "wall": 10.92, "preview": "**Summary (~100 words)**\n\nAll 300+ notes are identical, so there is a single set"}
+[14:05:04] BENCH_DONE
