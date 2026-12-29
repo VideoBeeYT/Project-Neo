@@ -1,5 +1,7 @@
 # Project Neo V100 (sm_70) release guide
 
+> **ABANDONED / NO LONGER MAINTAINED.** This Tesla V100 fork was published only so the Project Neo owner could see the V100 fork himself. It is not maintained. On Tesla V100, [BeeFast](https://github.com/VideoBeeYT/BeeFast) is much faster. The upstream [JahadTK/Project-Neo](https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
+
 This is the **Project Neo V100 fork**, based on upstream **Project Neo 1.2.1** (`370f902`, tag
 `v1.2.1`) and released as `v1.2.1-v100.1` (branch `v100-sm70`). It adds a separate, opt-in Tesla
 V100 (sm_70) engine profile on top of the upstream engine. The default build is still the upstream
@@ -10,10 +12,12 @@ Tesla P100 (sm_60) engine.
 - [V100_VERIFICATION.md](V100_VERIFICATION.md): what is and is not verified, and how to run upstream's
   `tests/full_test.py` acceptance test.
 
-> **Status:** a public working V100 port with measured 128K performance on 2 x V100-PCIE-16GB
-> (1.2.0-based tree). The final 1.2.1-based tree is compile-checked and card-free tests run in CI
-> (see [V100_VERIFICATION.md](V100_VERIFICATION.md)); `tests/full_test.py` has **not** been run on
-> V100 yet. V100S is untested.
+> **Status:** ABANDONED / NO LONGER MAINTAINED. Historical snapshot published only so the Project Neo
+> owner could see the V100 fork; not an upstream-accepted port. On Tesla V100, BeeFast
+> (https://github.com/VideoBeeYT/BeeFast) is much faster. The 128K numbers are from the 1.2.0-based
+> working tree; the final 1.2.1 tree is compile-checked and card-free tests run in CI (see
+> [V100_VERIFICATION.md](V100_VERIFICATION.md)), but `tests/full_test.py` was never run on V100. V100S
+> is untested.
 
 > **Do not run `./neo update` on this fork.** Upstream's update replaces the engine with the
 > upstream P100 ready-made build, which has no V100 profile. Pull this fork and rebuild/install the

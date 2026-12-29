@@ -1,5 +1,7 @@
 # V100 benchmarks
 
+> **ABANDONED / NO LONGER MAINTAINED.** This Tesla V100 fork was published only so the Project Neo owner could see the V100 fork himself. It is not maintained. On Tesla V100, [BeeFast](https://github.com/VideoBeeYT/BeeFast) is much faster. The upstream [JahadTK/Project-Neo](https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
+
 Measured on the reference host in December 2026 with the V100 (sm_70) profile and the `swift4` model
 variant. Raw logs and the full method are in [`bench/results-v100/`](../bench/results-v100/README.md);
 the benchmark script is [`bench/v100_bench39k.py`](../bench/v100_bench39k.py).

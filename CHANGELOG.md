@@ -2,6 +2,8 @@
 
 ## 1.2.1-v100.1 (2026-12-29) - V100 fork based on 1.2.1
 
+**Abandoned:** this V100 fork is no longer maintained. It was published only so the Project Neo owner could see the V100 fork himself. On Tesla V100, [BeeFast](https://github.com/VideoBeeYT/BeeFast) is much faster. The upstream [JahadTK/Project-Neo](https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
+
 **New**
 
 - **Separate Tesla V100 (sm_70) engine profile** (`NEO_V100_PROFILE=ON`, sm_70-only) with

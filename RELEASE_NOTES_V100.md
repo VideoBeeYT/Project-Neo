@@ -1,5 +1,7 @@
 # Project Neo V100 fork - `v1.2.1-v100.1`
 
+> **ABANDONED / NO LONGER MAINTAINED.** This Tesla V100 fork was published only so the Project Neo owner could see the V100 fork himself. It is not maintained. On Tesla V100, [BeeFast](https://github.com/VideoBeeYT/BeeFast) is much faster. The upstream [JahadTK/Project-Neo](https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
+
 Based on upstream Project Neo **1.2.1** (`370f902`, tag `v1.2.1`), adding a separate, opt-in Tesla
 V100-16GB (sm_70) engine profile for 2-card `swift4` inference.
 
@@ -56,6 +58,9 @@ rebase onto 1.2.1); they have not been re-measured on the final 1.2.1 tree yet.
   the card for a port or engine PR; commands and how to share the report are in
   `docs/V100_VERIFICATION.md`.
 - V100S, single-card V100, `slots > 1`, images and models other than `swift4` are untested.
+- **Abandoned:** this fork is no longer maintained; on Tesla V100, BeeFast
+  (https://github.com/VideoBeeYT/BeeFast) is much faster. Upstream JahadTK/Project-Neo remains the
+  official Project Neo project.
 
 ## Upgrade and compatibility
 

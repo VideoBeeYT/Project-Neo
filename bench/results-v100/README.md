@@ -1,3 +1,5 @@
+> **ABANDONED / NO LONGER MAINTAINED.** This Tesla V100 fork was published only so the Project Neo owner could see the V100 fork himself. It is not maintained. On Tesla V100, [BeeFast](https://github.com/VideoBeeYT/BeeFast) is much faster. The upstream [JahadTK/Project-Neo](https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
+
 Measurements of the Project Neo V100 (sm_70) profile, December 2026.
 
 Reference host: 2 x Tesla V100-PCIE-16GB (80 SM, sm_70, PCIe Gen 3 x16), ECC on, 200 W power cap per card, stock clocks (SM 1380 MHz, HBM 877.5 MHz); Intel Xeon E5-1650 (6 cores, no AVX2), 16 GB RAM, 115 GB SATA SSD; Ubuntu 24.04, CUDA 12.9, GCC 13, Python 3.12, NVIDIA driver 580.196.07.

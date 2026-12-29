@@ -1,5 +1,7 @@
 # V100 port: verification status and how to run the upstream full test
 
+> **ABANDONED / NO LONGER MAINTAINED.** This Tesla V100 fork was published only so the Project Neo owner could see the V100 fork himself. It is not maintained. On Tesla V100, [BeeFast](https://github.com/VideoBeeYT/BeeFast) is much faster. The upstream [JahadTK/Project-Neo](https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
+
 Upstream's rule for a port (wiki: *Contributing*, section *The full test*):
 
 > `tests/full_test.py` runs every test in one command. It is for people who changed Neo's code or ported it
@@ -18,9 +20,9 @@ upstream issue or pull request on your behalf.
 | check | status |
 | --- | --- |
 | Upstream base | v1.2.1 (`370f902`), unchanged upstream history below the fork commits |
-| Card-free Python tests (setup, server, `full_test.py selftest`) | <!-- CI-PYTHON --> |
-| V100 profile engine compiles (sm_70, CUDA 12.9, card-free CI) | <!-- CI-V100 --> |
-| Default P100 engine compiles (sm_60, no profile, card-free CI) | <!-- CI-P100 --> |
+| Card-free Python tests (setup, server, `full_test.py selftest`) | **PASS** - GitHub Actions [`v100-build` run 52594938193](https://github.com/VideoBeeYT/Project-Neo/actions/runs/52594938193) on commit `7cb3589` (Python 3.12): setup tests, server tests, `tests/full_test.py selftest` |
+| V100 profile engine compiles (sm_70, CUDA 12.9, card-free CI) | **PASS** - same [run 52594938193](https://github.com/VideoBeeYT/Project-Neo/actions/runs/52594938193), CUDA 12.9 container, `NEO_V100_PROFILE=ON`, `CMAKE_CUDA_ARCHITECTURES=70`: `neo_api`, `neo_cli`, `duo_dump`, `len_dump`, `test_slots`, `test_restore`, `test_store_sizes`, `test_logprobs`, `test_multi_ctx`, `test_shared_store` built (compile only, no GPU) |
+| Default P100 engine compiles (sm_60, no profile, card-free CI) | **PASS** - same [run 52594938193](https://github.com/VideoBeeYT/Project-Neo/actions/runs/52594938193), CUDA 12.9 container, profile off, `CMAKE_CUDA_ARCHITECTURES=60`: `neo_api` built (compile only, no GPU) |
 | Runtime on reference 2 x V100-16GB host | V100 profile engine built and served `swift4` in the 1.2.0-based working tree; 128K and 256K sessions logged in `bench/results-v100/server-128k.txt` and `server-256k.txt`; 39K benchmark logs in `bench/results-v100/` |
 | `tests/full_test.py run` on V100 | **NOT RUN yet** (requires two idle V100s and the standard upstream models; see below) |
 | `./neo bench` / Scream-P100 `bench.py` table on V100 | **NOT RUN yet**; the published numbers use `bench/v100_bench39k.py` (different methodology) |
@@ -53,7 +55,7 @@ on an SSD, and the standard upstream test models (not `swift4`):
 bash engine/build.sh
 
 # 2. Packages for the server and the two SDK tests.
-./neo setup --variant swift4 ...          # or any ./neo setup that makes its private Python venv
+./neo setup ...                            # once, so its private Python venv exists
 python3 -m venv sdk && sdk/bin/pip install openai anthropic pydantic
 
 # 3. Commit first: the report records the commit and any uncommitted changes.
@@ -65,7 +67,7 @@ python3 tests/full_test.py run \
   --two /path/to/UD-Q4_K_XL-00001-of-00002.gguf \
   --mmproj /path/to/mmproj-Qwen4-35B-A3B-BF16.gguf \
   --cards 0,1 --build engine/build \
-  --python .neo/venv/bin/python --sdk-python sdk/bin/python \
+  --sdk-python sdk/bin/python \
   --faster 1.65 --yes
 ```
 
@@ -80,5 +82,7 @@ python3 tests/full_test.py run \
   <https://github.com/VideoBeeYT/Project-Neo> with the archive and host details). Do not paste API keys or
   `neo.conf`; the report is designed to strip personal paths and names, but read it before posting.
 
-Until that report exists and passes, treat this fork as a **public working V100 port with measured 128K
-performance**, not as an upstream-accepted port.
+This fork is **abandoned and no longer maintained**; it was published only so the Project Neo owner
+could see the V100 fork himself. On Tesla V100, BeeFast (https://github.com/VideoBeeYT/BeeFast) is much
+faster. The upstream JahadTK/Project-Neo remains the official Project Neo project. No `full_test.py`
+report exists for this fork and it is not an upstream-accepted port.

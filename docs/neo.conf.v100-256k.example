@@ -1,3 +1,6 @@
+# ABANDONED / NO LONGER MAINTAINED. This Tesla V100 fork was published only so the Project Neo owner could see the V100 fork himself.
+# It is not maintained. On Tesla V100, BeeFast (https://github.com/VideoBeeYT/BeeFast) is much faster.
+# The upstream JahadTK/Project-Neo (https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
 # Project Neo V100 fork - neo.conf example for Swift4, 256K context, dual V100-16GB
 # Copy to neo.conf and adjust paths (Neo expands ~ to your home directory).
 # Runtime tuning is in profile/v100-sm70.env; start with NEO_KV_STREAM=1 (see docs/V100_RELEASE.md).

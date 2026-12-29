@@ -1,5 +1,7 @@
 # Tesla V100 (sm_70) working profile
 
+> **ABANDONED / NO LONGER MAINTAINED.** This Tesla V100 fork was published only so the Project Neo owner could see the V100 fork himself. It is not maintained. On Tesla V100, [BeeFast](https://github.com/VideoBeeYT/BeeFast) is much faster. The upstream [JahadTK/Project-Neo](https://github.com/JahadTK/Project-Neo) remains the official Project Neo project.
+
 This branch is based on upstream **Project Neo 1.2.1** (`370f902`, tag `v1.2.1`) and adds an opt-in,
 **separate** Tesla V100 (sm_70) working profile for 2 x V100-16GB (`swift4` on cards `0+1`).
 The default build remains the upstream Tesla P100 (sm_60) engine and is unchanged when the profile is off.
@@ -108,4 +110,6 @@ the start wrapper in [V100_RELEASE.md](V100_RELEASE.md) sources the profile; `./
   for) are not gated on the profile; they keep the same arithmetic order and answers.
 - The reference host measured the **1.2.0-based V100 working tree**, before this rebase onto 1.2.1.
   The final 1.2.1-based tree has not yet been benchmarked or passed through `tests/full_test.py`; see
-  [V100_VERIFICATION.md](V100_VERIFICATION.md).
+  [V100_VERIFICATION.md](V100_VERIFICATION.md). Card-free CI passes on commit `7cb3589`
+  ([run 52594938193](https://github.com/VideoBeeYT/Project-Neo/actions/runs/52594938193)): Python tests,
+  sm_70 V100-profile compile with the full-test binaries, and sm_60 default P100 compile.
