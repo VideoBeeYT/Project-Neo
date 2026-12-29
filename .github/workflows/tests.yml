@@ -35,7 +35,8 @@ jobs:
 
   pin:
     name: setup/engine.json matches the source
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    # The V100 fork's engine source differs from upstream's pinned release engine; only check the pin upstream.
+    if: github.repository == 'JahadTK/Project-Neo' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

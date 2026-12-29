@@ -1,0 +1,80 @@
+# V100 fork checks: the card-free Python tests of the setup/server, a compile of the default P100 (sm_60)
+# engine, and a compile of the separate V100 (sm_70) profile engine with the binaries tests/full_test.py uses.
+# These jobs need no GPU. On a V100 host, tests/full_test.py is still the acceptance gate for a port
+# (docs/V100_VERIFICATION.md).
+name: v100-build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [v100-sm70]
+    paths:
+      - "engine/**"
+      - "profile/**"
+      - "setup/**"
+      - "server/**"
+      - "tests/**"
+      - "bench/**"
+      - ".github/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v100-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  python:
+    name: setup and server tests (no card)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: tests
+        run: PYTHON=python bash .github/ci/run.sh python
+
+  v100-engine:
+    name: V100 profile engine (sm_70, compile only)
+    runs-on: ubuntu-24.04
+    container: nvidia/cuda:12.9.0-devel-ubuntu24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build g++-13 gcc-13
+      - name: Configure V100 profile (sm_70 only)
+        run: |
+          cmake -S engine -B engine/build-v100 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DNEO_V100_PROFILE=ON -DCMAKE_CUDA_ARCHITECTURES=70 \
+            -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
+            -DCMAKE_CUDA_HOST_COMPILER=g++-13 -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_C_COMPILER=gcc-13
+      - name: Build engine and the binaries tests/full_test.py uses
+        run: |
+          cmake --build engine/build-v100 -j 4 --target \
+            neo_api neo_cli duo_dump len_dump test_slots test_restore \
+            test_store_sizes test_logprobs test_multi_ctx test_shared_store
+
+  p100-engine:
+    name: Default P100 engine (sm_60, compile only)
+    runs-on: ubuntu-24.04
+    container: nvidia/cuda:12.9.0-devel-ubuntu24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends cmake ninja-build g++-13 gcc-13
+      - name: Configure default build (P100, sm_60 only)
+        run: |
+          cmake -S engine -B engine/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
+            -DCMAKE_CUDA_HOST_COMPILER=g++-13 -DCMAKE_CXX_COMPILER=g++-13 -DCMAKE_C_COMPILER=gcc-13
+      - name: Build libneo.so
+        run: cmake --build engine/build -j 4 --target neo_api

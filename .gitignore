@@ -1,13 +1,38 @@
+# Project Neo build and test artifacts
 build*/
+engine/build*/
+
+# Compiled engine / native objects
+*.so
+*.o
+*.a
+
+# Python caches and local virtual environments
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+sdk/
+
+# Runtime state, caches and local configuration (may contain API keys and paths)
+.neo/
+/neo.conf
+/neo.conf.*
+/neo.conf.before-*
+*.part
+
+# Logs, reports, full-test output and local models
 *.log
 results/
-__pycache__/
 bench/charts/out/
-.neo/
-neo.conf
 neo-report.txt
 models/
+*.gguf
 VISION-NOTES.md
 .ci/
 /full-test*/
 full-test-*.tar.gz
+
+# Local scratch trees
+engine/src.vtqtest/
