@@ -181,7 +181,7 @@ class Loads(unittest.TestCase):
         f.unload("q4", cards="2")
         self.assertEqual((self.settle(), self.c["loaded"], w.ending, f.up["q4"] is w), ({"q4": "0,1"}, "q4:0,1", False, True))
         self.assertRaises(fleet.No, f.unload, "q4", cards="2")
-        self.assertIn("0,1", self.f.library()[-1]["cards"])
+        self.assertIn("0,1", next(x for x in self.f.library() if x["key"] == "q4")["cards"])
         f.unload("q4", cards="0,1")
         self.assertEqual(self.settle(), {})
         self.put("ista", "0")

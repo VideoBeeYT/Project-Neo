@@ -159,12 +159,12 @@ class Figures(unittest.TestCase):
             self.assertEqual(H.unused(), {"unused": "12 hours", "unused_s": 43200})
             self.assertEqual(H.forget(True, 43200)["memory"], 2)
             self.assertEqual(asked, [{"dry": True, "older": 43200}])
-            self.assertEqual(looked, [(m, 43200, True) for m in ("f", "swift", "iq2s", "q4")])
+            self.assertEqual(looked, [(m, 43200, True) for m in ("f", "swift", "iq2s", "q4", "swift4")])
             looked.clear()
             self.assertEqual((front.forget_resting(), looked), (0, []))
             c["conversations_days"] = "2 weeks"
-            self.assertEqual(front.forget_resting(), 4)
-            self.assertEqual({(m, o) for m, o, _ in looked}, {(m, 14 * 86400) for m in ("f", "swift", "iq2s", "q4")})
+            self.assertEqual(front.forget_resting(), 5)
+            self.assertEqual({(m, o) for m, o, _ in looked}, {(m, 14 * 86400) for m in ("f", "swift", "iq2s", "q4", "swift4")})
             c["conversations_unused"] = "1"
             self.assertEqual(H.unused()["unused"], "1 day")
 

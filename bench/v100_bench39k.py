@@ -6,16 +6,16 @@ The first request with a new tag reads the prompt and writes the answer; later
 requests with the same tag reuse the stored conversation snapshot (warm decode).
 
 Usage: python3 bench/v100_bench39k.py [TAG ...]     (default tags: A B C)
-Env:   NEO_BENCH_URL   default http://127.0.0.1:8094/v1/chat/completions
-       NEO_BENCH_MODEL default swift-qwen4-35b-a3b-q4_k_xl
+Env:   V100_BENCH_URL   default http://127.0.0.1:8094/v1/chat/completions
+       V100_BENCH_MODEL default swift-qwen4-35b-a3b-q4_k_xl
 """
 import json, os, sys, time, urllib.request
 
 PARA = ("The Volta V100 GPU has 5120 CUDA cores, 640 tensor cores, 16 GB HBM2 with 900 GB/s bandwidth, and executes the mma.sync.aligned.m8n8k4 FP16 tensor core instruction. "
         "A mixture-of-experts model routes each token to top-k experts out of many, so decode is memory bandwidth bound while prefill can exploit tensor cores. "
         "Attention with two key-value heads and sixteen query heads compresses keys and values, and rotary position embeddings rotate only sixty-four of the 256 head dimensions. ")
-URL = os.environ.get("NEO_BENCH_URL", "http://127.0.0.1:8094/v1/chat/completions")
-MODEL = os.environ.get("NEO_BENCH_MODEL", "swift-qwen4-35b-a3b-q4_k_xl")
+URL = os.environ.get("V100_BENCH_URL", "http://127.0.0.1:8094/v1/chat/completions")
+MODEL = os.environ.get("V100_BENCH_MODEL", "swift-qwen4-35b-a3b-q4_k_xl")
 
 def run(tag):
     long_text = (f"[note {tag}] " + PARA) + "\n\n" + "\n\n".join(f"[{i}] {PARA}" for i in range(1, 302))
