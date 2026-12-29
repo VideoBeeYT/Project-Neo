@@ -1,5 +1,35 @@
 # Changes
 
+## 1.2.1-v100.1 (2026-12-29) - V100 fork based on 1.2.1
+
+**New**
+
+- **Separate Tesla V100 (sm_70) engine profile** (`NEO_V100_PROFILE=ON`, sm_70-only) with
+  V100 card recognition, the additive `swift4` model variant (Swift Qwen4-35B-A3B Q4_K_XL + its
+  11.5 GB IQ4_NL table), and the runtime tuning profile `profile/v100-sm70.env`.
+- **V100 kernels:** HMMA.884 prompt GEMM (`gemmm.cuh`), dense Q8L HMMA kernels (`q8h.cuh`,
+  `q8h2.cuh`, optional `q8h3.cuh`), fused HC up+mix (`hcupmix8.cuh`), Volta HMMA prompt attention
+  (`attn_tc.cuh`, `attn_tc2.cuh`), sm_70 `.cs` weight loads, SM-count-scaled decode grids, optional
+  group-32 INT4 QSA K/V (`NEO_KV_INT4=1`, off by default), optional `NEO_KMMA=1` / `NEO_KFAST=1`
+  expert kernels (off).
+- **Profile loading and drafting:** parallel two-card load keeping upstream 1.2.1's staged
+  host-memory duo exchange unchanged; MTP draft-chain hooks (`NEO_MTP_MAX`, `NEO_FORCE_DRAFT`,
+  `NEO_DRAFT_FILE`); lazy GDN on linked cards with `NEO_GDN_KEEP=0`.
+- **`engine/build.sh`** auto-enables the sm_70 profile on a V100 host; P100 hosts keep the upstream
+  sm_60-only build. `CUDA_HOME` probes 12.9/12.6/cuda; `JOBS` supported.
+- **Docs, results and CI:** `docs/V100_RELEASE.md`, `docs/V100_PROFILE.md`,
+  `docs/V100_BENCHMARKS.md`, `docs/V100_VERIFICATION.md`, `docs/neo.conf.v100-256k.example`,
+  `bench/results-v100/` and `bench/v100_bench39k.py`; `.github/workflows/v100-build.yml` (card-free
+  Python tests, sm_70 profile compile, sm_60 default compile); upstream engine-pin CI job limited to
+  the upstream repository.
+- **Measured on the 1.2.0-based V100 tree (2 x V100-16GB, 128K, `swift4` on `0+1`):** fresh prefill
+  4,173.7-4,207.5 tok/s, fresh decode 203.8-218.6 tok/s, cached decode 251.0-262.2 tok/s (up to 266.3
+  with lazy GDN + `NEO_GDN_KEEP=0`) on the 39,194-token prompt of `bench/v100_bench39k.py`. 256K
+  context loaded (12.87 GB weights + 1.57 GB INT8 K/V per card, 410 MiB free after load).
+- **Verification:** card-free tests and compiles run in CI; `tests/full_test.py run` has not been run
+  on V100 yet (see `docs/V100_VERIFICATION.md`). V100S, single-card V100, `slots > 1`, images and
+  other models are untested.
+
 ## 1.2.1 (2026-12-26)
 
 **Fixed**

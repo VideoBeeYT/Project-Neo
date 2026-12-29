@@ -1,0 +1,60 @@
+# Project Neo V100 fork - neo.conf example for Swift4, 256K context, dual V100-16GB
+# Copy to neo.conf and adjust paths (Neo expands ~ to your home directory).
+# Runtime tuning is in profile/v100-sm70.env; start with NEO_KV_STREAM=1 (see docs/V100_RELEASE.md).
+
+# Model loaded and cards: swift4 on cards 0 and 1 working as one (duo)
+loaded = swift4:0+1
+
+# N-gram / PLE table: swift4 has its own 11.5 GB IQ4_NL table next to split 1
+ngram = drive
+ngram_table = full
+images = off
+projector_file =
+
+# Model loading / unloading behavior
+load_at_start = on
+idle_unload = 0
+load_on_request = off
+after_unload = wait
+
+# Context and slots: 262144 (256K), 8-bit index, 1 conversation at a time
+context = 262144
+slots = 1
+index_bits = 8
+balance = balanced
+prompt_order = shortest
+
+conversations_ram = auto
+conversations_disk = 0
+conversations_days = 0
+conversations_unused = 0
+responses_mb = 64
+
+# Server on localhost only (use host = 0.0.0.0 with an api_key for network access)
+port = 8094
+host = 127.0.0.1
+api_key =
+
+# Generation defaults; MTP drafting is on (profile/v100-sm70.env sets NEO_MTP_MAX=8, NEO_FORCE_DRAFT=2)
+reasoning = xhigh
+draft_mtp = on
+draft_lookup = on
+loop_guard = nudge
+loop_escalate = 8192
+batch = 4096
+stop_grace = 8
+
+ngram_warm = on
+image_encoder = card
+image_fetch = off
+image_max_mb = 20
+image_cache_mb = 256
+image_max_tokens = 480
+image_threads = auto
+extra_args =
+
+# Swift4 model files (both shards in the same folder; split 2 is the PLE/ngram table)
+swift4.context =
+swift4.slots =
+swift4.cards = 0+1
+swift4.model = ~/models/swift-q4kxl/Swift-Qwen4-35B-A3B-Q4_K_XL-00001-of-00002.gguf

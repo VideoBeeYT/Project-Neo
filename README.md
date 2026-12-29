@@ -8,6 +8,20 @@ borrowed for the quantized block layouts). The model sits in VRAM, on one card o
 the card, the experts used last stay there and the others come from system memory as they are needed. A Python server in front of it speaks
 the OpenAI and Anthropic APIs, with tool calls for agents.
 
+> **V100 fork (sm_70), release `v1.2.1-v100.1`:** this tree is based on upstream **Project Neo 1.2.1**
+> (`370f902`) and adds an opt-in, separate Tesla V100-16GB (sm_70) engine profile
+> (`NEO_V100_PROFILE=ON`, an sm_70-only build), the additive Swift Q4_K_XL model variant `swift4`,
+> V100 HMMA kernels and parallel two-card loading. The default build is still the upstream P100
+> (sm_60) engine. Start here: **[docs/V100_RELEASE.md](docs/V100_RELEASE.md)** (build, model, setup,
+> 256K config, running, tests); technical profile: [docs/V100_PROFILE.md](docs/V100_PROFILE.md);
+> measured results: [docs/V100_BENCHMARKS.md](docs/V100_BENCHMARKS.md); verification status and the
+> upstream full test: [docs/V100_VERIFICATION.md](docs/V100_VERIFICATION.md); release notes:
+> [RELEASE_NOTES_V100.md](RELEASE_NOTES_V100.md); example 256K config:
+> [docs/neo.conf.v100-256k.example](docs/neo.conf.v100-256k.example). Build the V100 engine with
+> `bash engine/build.sh` on a V100 host (or the explicit sm_70 CMake recipe in the guide), install it
+> with `neolib.engine.install`, then follow the guide. Do **not** run `./neo update` on this fork.
+
+
 Four builds of the model run on it, each on the cards you choose, side by side at one address:
 
 | | size | |
